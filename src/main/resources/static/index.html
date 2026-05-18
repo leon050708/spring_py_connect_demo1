@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring Boot + Python YOLO 上传示例</title>
+    <style>
+        :root {
+            --bg: linear-gradient(135deg, #f7efe5 0%, #dce8f2 100%);
+            --card: rgba(255, 255, 255, 0.88);
+            --text: #1f2a37;
+            --accent: #d97706;
+            --accent-dark: #9a3412;
+            --border: rgba(31, 42, 55, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: grid;
+            place-items: center;
+            padding: 24px;
+        }
+
+        .panel {
+            width: min(920px, 100%);
+            background: var(--card);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 28px;
+            box-shadow: 0 18px 50px rgba(31, 42, 55, 0.12);
+        }
+
+        h1 {
+            margin: 0 0 12px;
+            font-size: clamp(28px, 4vw, 42px);
+        }
+
+        p {
+            margin: 0 0 20px;
+            line-height: 1.6;
+        }
+
+        form {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        input[type="file"] {
+            flex: 1 1 280px;
+            padding: 14px;
+            border-radius: 14px;
+            border: 1px dashed var(--border);
+            background: #fff;
+        }
+
+        button {
+            border: none;
+            border-radius: 14px;
+            padding: 14px 22px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .box {
+            background: rgba(255, 255, 255, 0.92);
+            border-radius: 18px;
+            border: 1px solid var(--border);
+            padding: 18px;
+        }
+
+        img {
+            max-width: 100%;
+            border-radius: 14px;
+            display: none;
+        }
+
+        pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 14px;
+        }
+
+        .status {
+            margin-bottom: 12px;
+            color: var(--accent-dark);
+            min-height: 24px;
+        }
+    </style>
+</head>
+<body>
+<main class="panel">
+    <h1>图片上传识别示例</h1>
+    <p>前端上传图片后，Spring Boot 接收 <code>MultipartFile</code>，再转发给 Python YOLO 服务，最后把 JSON 识别结果返回到页面。</p>
+
+    <form id="uploadForm">
+        <input id="fileInput" type="file" name="file" accept="image/*" required>
+        <button type="submit">上传并识别</button>
+    </form>
+
+    <div class="status" id="status"></div>
+
+    <section class="grid">
+        <div class="box">
+            <h3>图片预览</h3>
+            <img id="preview" alt="预览图">
+        </div>
+        <div class="box">
+            <h3>JSON 结果</h3>
+            <pre id="result">等待上传...</pre>
+        </div>
+    </section>
+</main>
+
+<script>
+    const form = document.getElementById('uploadForm');
+    const fileInput = document.getElementById('fileInput');
+    const preview = document.getElementById('preview');
+    const result = document.getElementById('result');
+    const status = document.getElementById('status');
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        if (!file) {
+            preview.style.display = 'none';
+            return;
+        }
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = 'block';
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const file = fileInput.files[0];
+        if (!file) {
+            status.textContent = '请先选择图片';
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+        status.textContent = '识别中，请稍候...';
+        result.textContent = '';
+
+        try {
+            const response = await fetch('/api/detect', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            result.textContent = JSON.stringify(data, null, 2);
+            status.textContent = response.ok ? '识别完成' : '请求失败';
+        } catch (error) {
+            status.textContent = '请求异常';
+            result.textContent = JSON.stringify({
+                success: false,
+                message: error.message
+            }, null, 2);
+        }
+    });
+</script>
+</body>
+</html>
